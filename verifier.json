@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "id": "btc-mass-migration",
+  "rules_path": "rules.md",
+  "review_standard": "btc-mass-migration-review-v1",
+  "objectives": [
+    {
+      "name": "lifetime_wu_per_coin",
+      "direction": "-",
+      "unit": "weight units per coin",
+      "semantics": "Exactly the lifetime_wu_per_coin field of a passing migration_model result for the protocol declared in the submission's checks entry: the mean Bitcoin block weight per coin, over the protected reference population of 164,079,624 outputs, from today until every coin has been spent once under a rule the checker found no attack on. Lower is better. Never take the number from prose, from a different protocol, or from a judge-selected input.",
+      "score_source": {
+        "check": "migration_model",
+        "field": "lifetime_wu_per_coin"
+      },
+      "score_minimum": {
+        "numerator": "1",
+        "denominator": "1"
+      },
+      "score_maximum": {
+        "numerator": "100000",
+        "denominator": "1"
+      }
+    }
+  ],
+  "allow_unscored": true,
+  "policies": {
+    "scoring": {},
+    "validity": {}
+  },
+  "supported_policies": {
+    "scoring": [
+      {
+        "selector": {},
+        "instructions": "Do not choose a number. The verifier derives lifetime_wu_per_coin from the passing migration_model result for the submission's declared protocol. Accept the binding only when that result has passed: true."
+      }
+    ],
+    "validity": [
+      {
+        "selector": {},
+        "instructions": "Apply rules.md. Return valid only if all of the following hold. (1) The migration_model result for the declared protocol has passed: true, which means the owner's run satisfied the rule and the checker found no attack in the model for both classes. (2) Every claim is true exactly as written and stays inside the model of rules.md: it does not assert security on Bitcoin mainnet, optimality, or real security levels. (3) proof.md describes the same protocol as the declared entries, fields and checks, class by class, and names the timing assumptions the result reports (needs_sunset_before_q, needs_inclusion_within_d). (4) The protocol is not one that 'What does not count' excludes: no trusted party for safety, every check evaluable by a node, and no reliance on a checker weakness. If you can describe a concrete attack that the model of rules.md permits and the checker missed, return invalid and state the attack. Do not reject for limits of the model that rules.md already states, such as one coin per key or the assumed timing bounds. A claim with no checks entry may be accepted unscored when it is a correct statement about the model."
+      }
+    ]
+  },
+  "provider": {
+    "model": "gpt-6-luna"
+  },
+  "limits": {
+    "max_followups": 0,
+    "total_seconds": 600,
+    "initial_seconds": 600,
+    "followup_seconds": 600,
+    "total_review_seconds": 2400,
+    "run_seconds": 120
+  },
+  "checkers": [
+    {
+      "id": "migration_model",
+      "description": "Parses one migration protocol in the term language of rules.md, checks that the owner's own run satisfies each in-place rule, searches for a spend by the adversary of rules.md (discrete-log oracle after T_Q, sees every entry and the owner's witness, posts its own entries before the sunset, before the owner's spend, or after it), and meters block weight from the protected cost table. It runs no submitted code. passed is true only when both classes are live and no attack was found.",
+      "source": "checkers/migration_model.py",
+      "files": [
+        "checkers/migration_model.py"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "protocol_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "merkle_log2": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40
+          },
+          "hidden_mode": {
+            "type": "string",
+            "maxLength": 8,
+            "enum": [
+              "sweep",
+              "inplace"
+            ]
+          },
+          "hidden_entries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 6
+          },
+          "hidden_fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 8
+          },
+          "hidden_checks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 12
+          },
+          "exposed_mode": {
+            "type": "string",
+            "maxLength": 8,
+            "enum": [
+              "sweep",
+              "inplace"
+            ]
+          },
+          "exposed_entries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 6
+          },
+          "exposed_fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 8
+          },
+          "exposed_checks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "protocol_name",
+          "merkle_log2",
+          "hidden_mode",
+          "hidden_entries",
+          "hidden_fields",
+          "hidden_checks",
+          "exposed_mode",
+          "exposed_entries",
+          "exposed_fields",
+          "exposed_checks"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          },
+          "lifetime_wu_per_coin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "rush_wu_per_coin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "rush_block_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "lifetime_block_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "live_hidden": {
+            "type": "boolean"
+          },
+          "live_exposed": {
+            "type": "boolean"
+          },
+          "safe_hidden": {
+            "type": "boolean"
+          },
+          "safe_exposed": {
+            "type": "boolean"
+          },
+          "needs_sunset_before_q": {
+            "type": "boolean"
+          },
+          "needs_inclusion_within_d": {
+            "type": "boolean"
+          },
+          "uses_pq_signature": {
+            "type": "boolean"
+          },
+          "owner_steps_after_sunset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "passed",
+          "lifetime_wu_per_coin",
+          "rush_wu_per_coin",
+          "rush_block_days",
+          "lifetime_block_days",
+          "live_hidden",
+          "live_exposed",
+          "safe_hidden",
+          "safe_exposed",
+          "needs_sunset_before_q",
+          "needs_inclusion_within_d",
+          "uses_pq_signature",
+          "owner_steps_after_sunset",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "required_for_score": true
+    }
+  ]
+}
